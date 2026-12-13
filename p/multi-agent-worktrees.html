@@ -7,10 +7,88 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
   <link rel="stylesheet" href="../style.css">
 </head>
-<body class="embed">
+<body>
   <header class="topbar">
     <a class="back" href="/">&larr; Kitan Ademidun</a>
   </header>
-  <iframe class="notion-embed" src="https://kitan.notion.site/ebd/3771670735e6806bb766ddb6e5756cf7" title="Multi Agent Worktress for 4x Productivity with Claude" allowfullscreen></iframe>
+  <main class="page article">
+    <div class="page-icon">🤖</div>
+    <h1>Multi Agent Worktress for 4x Productivity with Claude</h1>
+<p class="empty"></p>
+<div class="video"><iframe src="https://www.youtube.com/embed/l_XtUjVFRnY" allowfullscreen></iframe></div>
+<p>I&#x27;m going to walk you through how I improved my productivity by four times using Claude&#x27;s worktree feature (four times because i used for four agentic worktrees)</p>
+<p>Typically when you&#x27;re running an agent, you have to wait for one task to finish before you can kick off the next. You could try opening multiple terminal windows — but if you&#x27;re working from a specific project folder and all those agents are making changes in the same place, you&#x27;ll run into conflicting edits.</p>
+<p>Worktrees solve this by giving each agent its own independent copy of the project. Once each agent is done, you bring everything back together. If you&#x27;re familiar with git worktrees, this is exactly that.</p>
+<p>I&#x27;ll use a project I recently built to show you how this works in practice: <strong>YoutubeGPT</strong> — a web app that lets you index any YouTube channel and ask natural-language questions across all of its videos. The system pulls transcripts, generates embeddings, runs semantic search via pgvector, and streams a grounded Claude answer back with timestamp citations.</p>
+<h3>Step 1: Write the Feature Specification</h3>
+<p>The first step is passing in a prompt to create your feature specification plan. This prompt is <strong>not</strong> to build the project — it&#x27;s to define the features.</p>
+<p>You want one document with all key features clearly stated so you can review it and make sure they&#x27;re mutually exclusive. That&#x27;s the test: if two features might touch the same file, they&#x27;re not independent enough for parallel worktrees.</p>
+<p>Here&#x27;s the prompt I used:</p>
+<blockquote><em>*YoutubeGPT is a webapp that queries YouTube channels and helps people ask questions across the channel. Create a feature-plan-draft.md that specifies the features (how the site behaves, UX considerations), functionality (key technical choices, considerations and behaviours) and creates a development plan for what needs to be built, in what order, and what can be done in parallel. Break the implementation plan into the smallest possible MVPs — like really as small as possible. Each milestone should be 1–5 story points. Something that might take an engineer a week but Claude Code a few minutes.*</em></blockquote>
+<p>That sizing constraint matters. Vague milestones produce vague agents. Small, concrete milestones keep each agent focused.</p>
+<figure><img src="img/743a0801adb9123b.png" alt="" loading="lazy"></figure>
+<p><em>Writing the feature plan in VS Code alongside Claude</em></p>
+<h3>What the Feature Plan Does</h3>
+<p>The feature implementation plan does four main things.</p>
+<p><strong>1. Defines the product vision and overall objective.</strong></p>
+<p>For YoutubeGPT, the core flow is:</p>
+<ol><li>User enters a YouTube channel URL or handle</li><li>System checks if channel is already indexed; if not, begins ingestion</li><li>User asks a natural-language question</li><li>System retrieves semantically relevant transcript chunks via pgvector similarity search</li><li>Claude generates a grounded answer citing specific videos and timestamps</li><li>UI displays: synthesized answer + source video cards + timestamp deep-links + transcript excerpts</li></ol>
+<p><strong>2. Breaks work into milestones and MVPs.</strong></p>
+<p>The plan returned eight phases. Phase 0 is sequential infrastructure. Phases 1–4 can all run in parallel once Phase 0 is done. Here&#x27;s Phase 1 as an example of how granular the milestones got:</p>
+<table><tr><td><strong>Milestone</strong></td><td><strong>ID</strong></td><td><strong>SP</strong></td><td><strong>Deliverable</strong></td></tr><tr><td>Resolve channel by URL or handle</td><td>P1.1</td><td>2</td><td>`GET /api/channels/resolve?q=@lexfridman` returns channel metadata</td></tr><tr><td>Persist channel metadata to PostgreSQL</td><td>P1.2</td><td>1</td><td>Channel row written to `channels` table</td></tr><tr><td>Paginated video list (max 200 videos)</td><td>P1.3</td><td>3</td><td>Returns video_id, title, published_at</td></tr><tr><td>Persist video metadata</td><td>P1.4</td><td>1</td><td>All video rows written to `videos` table</td></tr><tr><td>Fetch transcript for a single video</td><td>P1.5</td><td>2</td><td>Returns `[{text, start, duration}]` for a given video_id</td></tr><tr><td>Persist raw transcript as JSONB</td><td>P1.6</td><td>1</td><td>Transcript row written with raw_segments stored</td></tr><tr><td>Handle missing transcripts — skip and log</td><td>P1.7</td><td>1</td><td>Videos without transcripts flagged, no crash</td></tr><tr><td>Already-indexed check</td><td>P1.8</td><td>1</td><td>Re-querying an indexed channel skips re-ingestion</td></tr></table>
+<p>Each one is independently testable. Each one is something Claude finishes in minutes.</p>
+<p><strong>3. Defines the boundaries between features so agents touch separate parts of the work.</strong></p>
+<p>The plan&#x27;s parallel execution map made this explicit:</p>
+<blockquote>After Phase 0: ALL FOUR TRACKS RUN IN PARALLEL<p>Track A — YouTube Data Layer (Phase 1):</p>
+<p>P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.6 → P1.7 → P1.8</p>
+<p>Track B — Embedding Pipeline (Phase 2):</p>
+<p>Seed test transcript row → P2.1 → P2.2 → P2.3 → P2.4 → P2.5 → P2.6 → P2.7</p>
+<p>(works off seeded data — does not wait for Track A)</p>
+<p>Track C — RAG + Generation (Phase 3):</p>
+<p>Seed test chunk rows → P3.1 → P3.2 → P3.3 → P3.4 → P3.5 → P3.6 → P3.7 → P3.8</p>
+<p>(works entirely off seeded chunks — does not wait for Track B)</p>
+<p>Track D — Frontend (Phase 4):</p>
+<p>Use mock fixtures → P4.1 → ... → P4.10</p>
+<p>(swaps mocks for real APIs as Tracks A and C come online)</p></blockquote>
+<p>Each track could develop against its own seeded test data without waiting for the adjacent track to finish. That&#x27;s what makes genuine parallelism possible — not just opening four terminals, but designing the work so there&#x27;s nothing to wait for.</p>
+<p><strong>4. Defines detailed functionality and technical considerations so you have a say in how things get built.</strong></p>
+<p>This is the part that&#x27;s easy to skip but matters most. The plan specified decisions I might not catch until something is half-built: store raw transcripts as JSONB separately from embeddings so the retrieval strategy can change without re-fetching from YouTube; use tiktoken for precise 300-token chunk sizing (not a word-count heuristic); set a 0.70 cosine similarity threshold — below that, the system abstains rather than feeding weak context to the LLM; use an ivfflat index on the vector column for cosine distance.</p>
+<p>The plan also initially suggested gpt-4o for answer generation. I wanted Claude. That&#x27;s exactly the kind of technical decision you need to catch and correct in the spec — before any agent has spent tokens building around the wrong choice.</p>
+<h3>Step 2: Build Shared Infrastructure First</h3>
+<p>Before any parallel work, one agent handles Phase 0 on the main branch: the Next.js and FastAPI project structure, PostgreSQL schema with the pgvector extension, Alembic migrations, environment config, and the layer contracts document that defines the exact data shapes each parallel track expects.</p>
+<p>This is the foundation everything else builds on. No worktrees yet — just a single sequential task to get the shared ground in place.</p>
+<p>The Phase 0 critical path from the plan:</p>
+<blockquote>P0.1 (Next.js init) // P0.2 (FastAPI init)<p>→ P0.3 (Railway PostgreSQL + pgvector)</p>
+<p>→ P0.4 (DB schema — all tables via Alembic)</p>
+<p>→ P0.5 (env config)</p>
+<p>→ P0.6 (CORS)</p>
+<p>→ P0.7 (Dockerfiles + Railway deploy)</p>
+<p>+ agree layer-contracts.md interfaces</p></blockquote>
+<p>Once this is done, all four tracks are unblocked.</p>
+<h3>Step 3: Spin Up the Parallel Worktree Agents</h3>
+<p>Now the fun part. I opened four terminal windows — one per phase — and gave each one the same instruction pattern targeting a different track:</p>
+<blockquote><em>*Implement phase 1 from feature-plan-draft.md — ask me any questions necessary to understand*</em></blockquote>
+<figure><img src="img/c0be7982e0726fc5.png" alt="" loading="lazy"></figure>
+<p><em>Agent starting Phase 1, reading the feature plan in its own worktree</em></p>
+<p>Each terminal got its own git worktree. Each agent worked completely independently. While one was working through transcript ingestion logic, I was reviewing the embedding pipeline agent&#x27;s output in another window, or answering a clarification question from the frontend agent about mock data format.</p>
+<figure><img src="img/93de75c4701f79ec.png" alt="" loading="lazy"></figure>
+<p><em>All four agents running simultaneously — Phase 1, 2, 3, and 4 in parallel</em></p>
+<p>The actual productivity multiplier: while one agent is thinking, you&#x27;re not idle. You&#x27;re reviewing another agent&#x27;s output, or unblocking a third. The agents also surface real architectural questions that are worth making a decision on — like whether Phase 2 should include unit tests now or defer them, or which tokenizer to use for chunking. You answer one agent while the others keep running.</p>
+<figure><img src="img/5254fa3034474866.png" alt="" loading="lazy"></figure>
+<p><em>Responding to one agent&#x27;s question while the others continue working</em></p>
+<h3>Step 4: Test and Merge</h3>
+<p>Once a phase was complete, the merge process was straightforward.</p>
+<p><strong>Test in isolation first.</strong> For Phase 1, I asked the agent to actually fetch videos for @lexfridman using the functions it had just implemented and verified the output looked right. For Phase 3, I asked it a test question against seeded chunks to confirm the pgvector retrieval and Claude streaming worked end-to-end.</p>
+<p><strong>Commit the worktree changes.</strong> Claude stages and commits with a clean message before merging.</p>
+<figure><img src="img/cd45952afa153e9d.png" alt="" loading="lazy"></figure>
+<p><em>Claude staging and committing the Phase 1 changes</em></p>
+<p><strong>Merge into main.</strong> The instruction is simple: &quot;merge this worktree.&quot; Claude runs the merge, checks for conflicts, and handles them. Here&#x27;s what a real merge conflict looked like mid-session — Claude detected uncommitted changes in backend/app/config.py on main that would be overwritten, and paused to resolve it rather than plowing through.</p>
+<figure><img src="img/c06de724cc864ead.png" alt="" loading="lazy"></figure>
+<p><em>Merge conflict: Claude detects changes in the main branch that would be overwritten</em></p>
+<p><strong>Run unit tests on main after the merge.</strong> As each additional phase merged in, I ran the full test suite again. Here&#x27;s Phase 2&#x27;s embedding pipeline after merge — 23 unit tests pass: noise stripping, token counting, chunk boundaries, similarity threshold boundary at 0.70, end-to-end embed and store.</p>
+<figure><img src="img/2af1b48581e10d35.png" alt="" loading="lazy"></figure>
+<p><em>23 unit tests passing after merging the Phase 2 embedding pipeline</em></p>
+<p>Because each phase was designed to own a distinct layer, most merges were clean. When conflicts happened, they were in configuration files — easy to resolve.</p>
+  </main>
 </body>
 </html>

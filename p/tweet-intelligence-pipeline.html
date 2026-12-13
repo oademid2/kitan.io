@@ -7,10 +7,143 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
   <link rel="stylesheet" href="../style.css">
 </head>
-<body class="embed">
+<body>
   <header class="topbar">
     <a class="back" href="/">&larr; Kitan Ademidun</a>
   </header>
-  <iframe class="notion-embed" src="https://kitan.notion.site/ebd/3761670735e6804c8cdaf8bbedf8d938" title="Building a Tweet Intelligence Pipeline with Claude Code Skills" allowfullscreen></iframe>
+  <main class="page article">
+    <div class="page-icon">🤖</div>
+    <h1>Building a Tweet Intelligence Pipeline with Claude Code Skills</h1>
+<h3>Overview</h3>
+<div class="video"><iframe src="https://www.youtube.com/embed/A_TyFViXieQ" allowfullscreen></iframe></div>
+<p><em><strong>Note - you’d probably want to edit the brand voice + tweet generation instructions to make the tweets more useable. This is an example workflow, a lot of the work will be in the prompting!!</strong></em></p>
+<p>Repo: </p>
+<p>The entire system consists of Claude Code skills — markdown-based workflows that Claude reads and executes when a user invokes a command.</p>
+<p>Each skill is a self-contained document that defines:</p>
+<ul><li>What inputs to read</li><li>What actions to perform</li><li>What outputs to generate</li></ul>
+<p>Claude follows those instructions, uses tools such as Puppeteer MCP when required, and passes information between workflow stages through structured markdown files. Human review remains part of the process and determines when content advances through the pipeline.</p>
+<p class="empty"></p>
+<figure><img src="img/ea912d71d668fd63.png" alt="" loading="lazy"></figure>
+<hr>
+<p class="empty"></p>
+<h2>How Claude Skills Work</h2>
+<p>A skill is a folder inside <code>.claude/skills/</code> containing a <code>SKILL.md</code> file.</p>
+<p>When a user types a command such as <code>/trend</code>, Claude loads the contents of that skill file into the current session and executes the workflow described within it.</p>
+<p>Skills communicate through files rather than function calls. Each skill writes a dated markdown artifact that becomes the input for the next stage. This makes every intermediate step visible, editable, auditable, and replayable.</p>
+<pre><code>.claude/
+└── skills/
+    ├── trend/
+    │   ├── SKILL.md
+    │   ├── template.md
+    │   └── examples/
+    ├── generate-drafts/
+    ├── human-review/
+    └── evaluate/</code></pre>
+<hr>
+<h2>Pipeline Architecture</h2>
+<h3>Skills</h3>
+<table><tr><td>Skill</td><td>Trigger</td><td>Purpose</td></tr><tr><td><code>/trend</code></td><td>Manual</td><td>Scrapes competitor X accounts, ranks tweets, and creates a trending content report</td></tr><tr><td><code>/generate-drafts</code></td><td>Manual</td><td>Converts winning patterns into brand-aligned draft tweets</td></tr><tr><td><code>/human-review</code></td><td>Manual</td><td>Approves, edits, rejects, or regenerates drafts</td></tr><tr><td><code>/evaluate</code></td><td>Manual</td><td>Measures whether engagement changes represent genuine content lift</td></tr></table>
+<hr>
+<h2>Skill Details</h2>
+<h3>1. <code>/trend</code></h3>
+<h4>Purpose</h4>
+<p>Identifies high-performing competitor tweets and extracts repeatable content patterns.</p>
+<h4>Process</h4>
+<ol><li>Read competitor handles from <code>watch_list.md</code></li><li>Open each X profile using Puppeteer MCP</li><li>Collect the first 10–15 original tweets</li><li>Capture:<ul><li>Tweet text</li><li>Likes</li><li>Retweets</li><li>Replies</li><li>Views</li><li>Post date</li><li>URL</li><li>Media presence</li></ul></li><li>Exclude replies and retweets</li><li>Score each tweet using:</li></ol>
+<pre><code>engagement_score =
+likes + (retweets × 3) + (replies × 2)</code></pre>
+<ol><li>Rank all tweets across competitors</li><li>Keep the top 20 performers</li><li>Tag each tweet with:<ul><li>Hook type</li><li>Format</li><li>CTA style</li><li>Emotional tone</li></ul></li><li>Generate a written explanation for why each tweet succeeded</li></ol>
+<p>If a trending file already exists for the current day, the skill skips scraping and directs the user to <code>/generate-drafts</code>.</p>
+<h4>Inputs</h4>
+<table><tr><td>File</td><td>Purpose</td></tr><tr><td><code>watch_list.md</code></td><td>Competitor accounts to monitor</td></tr></table>
+<h4>Outputs</h4>
+<table><tr><td>File</td><td>Purpose</td></tr><tr><td><code>outputs/YYYY-MM-DD_trending_tweets.md</code></td><td>Ranked and annotated trending tweets</td></tr></table>
+<hr>
+<h3>2. <code>/generate-drafts</code></h3>
+<h4>Purpose</h4>
+<p>Transforms proven competitor content patterns into original brand-aligned tweet drafts.</p>
+<h4>Process</h4>
+<ol><li>Load the most recent trending report</li><li>Read <code>brand_voice.md</code></li><li>Identify recurring pattern tags</li><li>Mark patterns appearing in 2+ top tweets as validated</li><li>Select up to 5 validated patterns</li><li>Generate 2–3 tweet variations per pattern</li><li>Check <code>approved_posts.md</code> to prevent repetition</li><li>Score each draft across:<ul><li>Tone Alignment</li><li>Originality</li><li>Clarity</li><li>Consistency</li><li>Repetition Risk</li></ul></li><li>Filter out drafts scoring below 6.0</li></ol>
+<h4>Inputs</h4>
+<table><tr><td>File</td><td>Purpose</td></tr><tr><td><code>outputs/YYYY-MM-DD_trending_tweets.md</code></td><td>Source patterns</td></tr><tr><td><code>brand_voice.md</code></td><td>Brand style guidelines</td></tr><tr><td><code>approved_posts.md</code></td><td>Historical approved content</td></tr></table>
+<h4>Outputs</h4>
+<table><tr><td>File</td><td>Purpose</td></tr><tr><td><code>outputs/YYYY-MM-DD_drafts_for_review.md</code></td><td>Candidate drafts awaiting review</td></tr></table>
+<hr>
+<h3>3. <code>/human-review</code></h3>
+<h4>Purpose</h4>
+<p>Provides human oversight before content is approved for publishing.</p>
+<h4>Available Actions</h4>
+<table><tr><td>Action</td><td>Result</td></tr><tr><td>Approve</td><td>Marks draft approved and records timestamp</td></tr><tr><td>Reject</td><td>Marks draft rejected and optionally records reason</td></tr><tr><td>Edit</td><td>Accepts reviewer edits and approves the draft</td></tr><tr><td>Regenerate</td><td>Creates a new version using the same source pattern</td></tr><tr><td>Defer</td><td>Leaves the draft pending for future review</td></tr></table>
+<h4>Process</h4>
+<ol><li>Load the most recent drafts file</li><li>Present one pending draft at a time</li><li>Capture reviewer action</li><li>Update the file immediately</li><li>Continue until all drafts have been processed</li><li>Export approved drafts</li><li>Append approved content to the permanent content history</li></ol>
+<h4>Inputs</h4>
+<table><tr><td>File</td><td>Purpose</td></tr><tr><td><code>outputs/YYYY-MM-DD_drafts_for_review.md</code></td><td>Draft queue</td></tr><tr><td><code>brand_voice.md</code></td><td>Used during regeneration</td></tr><tr><td><code>approved_posts.md</code></td><td>Used for repeat avoidance</td></tr></table>
+<h4>Outputs</h4>
+<table><tr><td>File</td><td>Purpose</td></tr><tr><td><code>outputs/YYYY-MM-DD_approved_tweets.md</code></td><td>Approved drafts from the session</td></tr><tr><td><code>approved_posts.md</code></td><td>Permanent archive of approved content</td></tr></table>
+<hr>
+<h3>4. <code>/evaluate</code></h3>
+<h4>Purpose</h4>
+<p>Determines whether engagement improvements reflect a genuine content effect or broader market movement.</p>
+<h4>Data Collection</h4>
+<p>For each handle and date range:</p>
+<ol><li>Look for an existing tweet data file</li><li>If unavailable:<ul><li>Scrape tweets using Puppeteer MCP</li><li>Use incremental scrolling</li><li>Deduplicate using timestamp and text</li><li>Save results for future runs</li></ul></li></ol>
+<h4>Analysis Framework</h4>
+<h4>Step 1 — Median Engagement</h4>
+<p>Calculate median likes for:</p>
+<ul><li>Brand control period</li><li>Brand test period</li><li>Each competitor control period</li><li>Each competitor test period</li></ul>
+<p>Competitors with fewer than three tweets in either period are excluded.</p>
+<h4>Step 2 — Lift Calculation</h4>
+<pre><code>Lift (%) =
+(median_test - median_control)
+÷ median_control × 100</code></pre>
+<h4>Step 3 — Benchmark Construction</h4>
+<p>Calculate:</p>
+<ul><li>Mean competitor lift</li><li>Standard deviation</li><li>Standard error</li><li>t-critical value</li></ul>
+<h4>Step 4 — Difference-in-Differences</h4>
+<pre><code>DiD =
+brand_lift - benchmark_mean_lift</code></pre>
+<p>Report:</p>
+<ul><li>DiD estimate</li><li>t-statistic</li><li>95% confidence interval</li><li>p-value</li></ul>
+<h4>Step 5 — Noise Calibration</h4>
+<p>Randomly split brand test-period tweets into two groups.</p>
+<p>Run a mock A/B analysis to estimate the range of variation expected from randomness alone.</p>
+<p>This establishes the engagement noise floor against which observed lift can be evaluated.</p>
+<h4>Inputs</h4>
+<table><tr><td>File</td><td>Purpose</td></tr><tr><td><code>outputs/{handle}_{start}_{end}_tweets.md</code></td><td>Tweet-level engagement data</td></tr></table>
+<h4>Outputs</h4>
+<table><tr><td>File</td><td>Purpose</td></tr><tr><td><code>outputs/YYYY-MM-DD_{handle}_eval.md</code></td><td>Full evaluation report</td></tr><tr><td><code>eval_summary.csv</code></td><td>Append-only summary log</td></tr></table>
+<hr>
+<h2>Repository Structure</h2>
+<pre><code>tweet-intelligence-pipeline/
+│
+├── brand_voice.md
+├── watch_list.md
+├── eval_summary.csv
+│
+├── outputs/
+│   ├── YYYY-MM-DD_trending_tweets.md
+│   ├── YYYY-MM-DD_drafts_for_review.md
+│   ├── YYYY-MM-DD_approved_tweets.md
+│   ├── {handle}_{start}_{end}_tweets.md
+│   └── YYYY-MM-DD_{handle}_eval.md
+│
+└── .claude/
+    ├── settings.json
+    ├── settings.local.json
+    └── skills/
+        ├── trend/
+        │   └── SKILL.md
+        ├── generate-drafts/
+        │   └── SKILL.md
+        ├── human-review/
+        │   └── SKILL.md
+        └── evaluate/
+            └── SKILL.md
+
+approved_posts.md</code></pre>
+<h4>Key Design Principle</h4>
+<p>The system is intentionally file-based rather than application-based.</p>
+<p>Each skill consumes structured markdown inputs, produces structured markdown outputs, and leaves behind a complete audit trail. This makes every stage inspectable, editable, reproducible, and easy to evolve without writing traditional software.</p>
+  </main>
 </body>
 </html>

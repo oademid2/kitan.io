@@ -115,24 +115,59 @@ a { color: inherit; }
   .page-icon { font-size: 60px; }
 }
 
-/* Embedded Notion article pages (p/*.html) */
-body.embed {
-  height: 100vh;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
+/* Article pages (p/*.html), copied from Notion */
 .topbar .back {
   text-decoration: none;
   padding: 2px 6px;
   border-radius: 4px;
 }
 .topbar .back:hover { background: var(--hover); }
-.notion-embed {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  border: 0;
-  display: block;
+
+.article { font-size: 16px; line-height: 1.6; }
+.article h1 { font-size: 40px; margin-bottom: 24px; }
+.article h2 { font-size: 24px; font-weight: 600; margin: 32px 0 8px; }
+.article h3 { font-size: 20px; font-weight: 600; margin: 24px 0 6px; }
+.article h4 { font-size: 17px; font-weight: 600; margin: 20px 0 4px; }
+.article p { margin: 0 0 6px; min-height: 1em; }
+.article p.empty { height: 0.6em; }
+.article a { text-decoration: underline; text-decoration-color: var(--underline); text-underline-offset: 3px; }
+.article ul, .article ol { margin: 4px 0 8px; padding-left: 1.6em; }
+.article li { margin: 2px 0; }
+.article ul.todo { list-style: none; padding-left: 0.2em; }
+.article ul.todo li.done { color: var(--muted); text-decoration: line-through; }
+.article .indent { padding-left: 1.6em; }
+.article blockquote { margin: 8px 0; padding: 2px 14px; border-left: 3px solid currentColor; }
+.article .callout { display: flex; gap: 10px; padding: 14px 16px; margin: 8px 0; border-radius: 4px; background: rgba(241, 241, 239, 1); }
+.article details { margin: 4px 0; }
+.article summary { cursor: pointer; }
+.article hr { border: 0; border-top: 1px solid rgba(55, 53, 47, 0.16); margin: 16px 0; }
+.article code { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 85%; background: rgba(135, 131, 120, 0.15); color: #eb5757; padding: 0.2em 0.4em; border-radius: 4px; }
+.article pre { background: rgb(247, 246, 243); padding: 16px; border-radius: 4px; overflow-x: auto; }
+.article pre code { background: none; color: inherit; padding: 0; font-size: 85%; }
+.article figure { margin: 12px 0; }
+.article img { max-width: 100%; height: auto; border-radius: 2px; display: block; }
+.article figcaption { font-size: 14px; color: var(--muted); margin-top: 6px; }
+.article .bookmark { display: block; padding: 12px 14px; margin: 6px 0; border: 1px solid rgba(55, 53, 47, 0.16); border-radius: 4px; text-decoration: none; font-size: 14px; overflow-wrap: anywhere; }
+.article .bookmark:hover { background: var(--hover); }
+.article .video { position: relative; padding-top: 56.25%; margin: 12px 0; }
+.article .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.article table { border-collapse: collapse; margin: 12px 0; font-size: 14px; width: 100%; display: block; overflow-x: auto; }
+.article td { border: 1px solid rgba(55, 53, 47, 0.16); padding: 6px 8px; vertical-align: top; }
+.article tr:first-child td { font-weight: 600; background: rgb(247, 246, 243); }
+.article .column_list { display: flex; gap: 24px; }
+.article .column { flex: 1; min-width: 0; }
+.article .page-link a { font-weight: 500; }
+.c-gray { color: rgb(120, 119, 116); } .c-brown { color: rgb(159, 107, 83); } .c-orange { color: rgb(217, 115, 13); }
+.c-yellow { color: rgb(203, 145, 47); } .c-green { color: rgb(68, 131, 97); } .c-blue { color: rgb(51, 126, 169); }
+.c-purple { color: rgb(144, 101, 176); } .c-pink { color: rgb(193, 76, 138); } .c-red { color: rgb(212, 76, 71); }
+[class$="_background"] { padding: 0 2px; border-radius: 3px; }
+.c-yellow_background { background: rgb(251, 243, 219); } .c-blue_background { background: rgb(231, 243, 248); }
+.c-red_background { background: rgb(253, 235, 236); } .c-green_background { background: rgb(237, 243, 236); }
+.c-gray_background { background: rgb(241, 241, 239); } .c-purple_background { background: rgb(244, 240, 247); }
+.c-pink_background { background: rgb(249, 238, 243); } .c-orange_background { background: rgb(251, 236, 221); }
+.c-brown_background { background: rgb(244, 238, 238); }
+
+@media (max-width: 600px) {
+  .article h1 { font-size: 30px; }
+  .article .column_list { flex-direction: column; gap: 0; }
 }
